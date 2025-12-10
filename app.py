@@ -1,88 +1,83 @@
-import time
-import urllib
+# Third-party libraries 
+import PIL
 import numpy as np
 from PIL import Image
 import streamlit as st
+
+# Deep learning / ML libraries 
 from tensorflow import keras
-from tensorflow.keras.preprocessing import image
-from tensorflow.keras.preprocessing.image import load_img
+
+# Constants
+MODEL_PATH = "Model/model.h5"
+IMAGE_SIZE = 128
+FRUIT_LABELS = {
+    "Apple": 0,
+    "Banana": 1,
+    "Mango": 2,
+    "Orange": 3,
+    "Pineapple": 4,
+}
+LABEL_TO_FRUIT = {v: k for k, v in FRUIT_LABELS.items()}
+
+def get_fruit_name(label_id):
+    """Convert numeric label to fruit name."""
+    return LABEL_TO_FRUIT.get(label_id, "Unknown")
 
 
-# @st.cache(allow_output_mutation=True, suppress_st_warning=True)
+def preprocess_image(img):
+    """Resize and normalize image for model prediction."""
+    resized = img.resize((IMAGE_SIZE, IMAGE_SIZE), PIL.Image.LANCZOS)
+    img_array = np.array(resized, dtype="uint8") / 255.0
+    return img_array
 
-html_temp = """
-    <div style =  padding-bottom: 20px; padding-top: 20px; padding-left: 5px; padding-right: 5px">
-    <center><h1>Fruit Classifier</h1></center>
-    
+
+def classify_fruit(img_array, model):
+    """Predict fruit type and confidence."""
+    # Get predictions from the model 
+    predictions = model.predict(img_array[np.newaxis, ...])
+    # Extract confidence score as a percentage
+    confidence = np.max(predictions[0]) * 100
+    # Get the fruit type id with the highest prediction score
+    fruit_id = int(np.argmax(predictions[0]))
+    # Convert numeric fruit id to fruit name
+    fruit_name = get_fruit_name(fruit_id)
+    return fruit_name, confidence
+
+
+# Streamlit HTML/CSS UI
+st.markdown("""
+    <div style="padding: 30px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 15px; margin-bottom: 25px; box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);">
+        <center><h1 style="color: white; margin: 0; font-size: 48px; font-weight: bold;">🍎 Fruit Classifier 🍌</h1></center>
     </div>
-    """
-
-st.markdown(html_temp, unsafe_allow_html=True)
-html_temp = """
-    <div>
-    <h2></h2>
-    <center><h3>Please upload any Fruit Image from the given list</h3></center>
-    <center><h3> [Apple, Banana, Orange, Mango, Pineapple] </h3></center>
+    <div style="padding: 30px; background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%); border-radius: 15px; margin-bottom: 25px;">
+        <center><h3 style="color: #333;">Upload any Fruit Image for classification</h3>
+        <h3 style="color: #667eea;">🍎 Apple • 🍌 Banana • 🍊 Orange • 🥭 Mango • 🍍 Pineapple</h3></center>
     </div>
-    """
+""", unsafe_allow_html=True)
 
-st.set_option("deprecation.showfileUploaderEncoding", False)
-st.markdown(html_temp, unsafe_allow_html=True)
+uploaded_image = None
 
-opt = st.selectbox(
-    "How do you want to upload the image for classification?\n",
-    ("Please Select", "Upload image via link", "Upload image from device"),
+# Image upload options
+upload_option = st.selectbox(
+    "How would you like to upload the image?",
+    ("Please Select", "Upload image of fruit from device"),
 )
-if opt == "Upload image from device":
-    file = st.file_uploader("Select", type=["jpg", "png", "jpeg"])
-    st.set_option("deprecation.showfileUploaderEncoding", False)
-    if file is not None:
-        image = Image.open(file)
 
-elif opt == "Upload image via link":
-
+# Handle image upload based on user selection
+if upload_option == "Upload image of fruit from device":
+    uploaded_file = st.file_uploader("Select an image", type=["jpg", "png", "jpeg"])
+    if uploaded_file is not None:
+        uploaded_image = Image.open(uploaded_file)
+    
+# If an image is uploaded, display and classify it
+print(uploaded_image)
+if uploaded_image is not None:
     try:
-        img = st.text_input("Enter the Image Address")
-        image = Image.open(urllib.request.urlopen(img))
-
-    except:
-        if st.button("Submit"):
-            show = st.error("Please Enter a valid Image Address!")
-            time.sleep(4)
-            show.empty()
-
-if image is not None:
-
-    try:
-        st.image(image, width=300, caption="Uploaded Image")
-
+        st.image(uploaded_image, width=300, caption="Uploaded Image")
         if st.button("Classify"):
-            img_array = np.array(image.resize((128, 128), Image.ANTIALIAS))
-            img_array = np.array(img_array, dtype="uint8")
-            img_array = np.array(img_array) / 255.0
-
-            model_dir = "Model/model.h5"
-            model = keras.models.load_model(model_dir)
-
-            # Labels
-            train_labels = {
-                "Apple": 0,
-                "Banana": 1,
-                "Mango": 2,
-                "Orange": 3,
-                "Pineapple": 4,
-            }
-            labels = dict((value, key) for key, value in train_labels.items())
-
-            # Predicting
-            predictions = model.predict(img_array[np.newaxis, ...])
-            acc = np.max(predictions[0]) * 100
-            result = labels[np.argmax(predictions[0], axis=-1)]
-
-            # Displaying output
-            st.info(
-                f'The uploaded image has been classified as " {result}" with confidence {acc}%.'
-            )
-
-    except:
-        st.success("Please enter an Input Image of an appropriate format :) ")
+            img_array = preprocess_image(uploaded_image)
+            model = keras.models.load_model(MODEL_PATH)
+            fruit_name, confidence = classify_fruit(img_array, model)
+            st.info(f'Classified as: **{fruit_name}** with confidence **{confidence:.2f}%**')
+    except Exception as e:
+        st.error("Please upload an image of appropriate format")

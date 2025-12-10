@@ -1,5 +1,5 @@
-streamlit==0.83.0
-tensorflow==2.5.0
-keras==2.4.0
-numpy==1.21.0
-matplotlib==3.4.2
+numpy>=1.26.0
+matplotlib>=3.8.0
+streamlit>=1.30.0
+tensorflow>=2.16.0
+keras>=3.0.0
