@@ -40,6 +40,11 @@ Files are organized in folder:
     ```
     git clone https://github.com/ArielHenrnan2003/Fruit-Classifier.git
     ```
+5. Create and activate a virtual environment.
+   
+   - **Windows**: source venv/bin/activate
+
+   - **MacOS**: venv\Scripts\activate
 6. Change the directory:
     ```
     cd Fruit-Classifier
